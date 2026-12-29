@@ -1,0 +1,35 @@
+{
+  "garment": "vb-py-aop-hood",
+  "default_size": "L",
+  "views": ["front", "back"],
+  "skus": [
+    {
+      "slug": "midnight-club",
+      "name": "Northwind Club — Midnight",
+      "base_colour": "navy",
+      "layers": [
+        {"area": "front", "artwork": "logo.png", "width_cm": 24, "x": 0.5, "y": 0.28},
+        {"area": "back", "motif": "Vintage badge", "width_cm": 26, "x": 0.5, "y": 0.34},
+        {"area": "left sleeve", "text": "NORTHWIND // 01", "width_cm": 18, "y": 0.42, "rotate": true, "colour": "cream"}
+      ]
+    },
+    {
+      "slug": "sage-studio",
+      "name": "Northwind Club — Sage",
+      "base_colour": "sage",
+      "layers": [
+        {"area": "front", "artwork": "logo.png", "width_cm": 22, "x": 0.5, "y": 0.28},
+        {"area": "left sleeve", "text": "NORTHWIND // 02", "width_cm": 18, "y": 0.42, "rotate": true, "colour": "black"}
+      ]
+    },
+    {
+      "slug": "cream-archive",
+      "name": "Northwind Club — Cream",
+      "base_colour": "cream",
+      "layers": [
+        {"area": "front", "artwork": "logo.png", "width_cm": 24, "x": 0.5, "y": 0.28},
+        {"area": "left sleeve", "text": "NORTHWIND // 03", "width_cm": 18, "y": 0.42, "rotate": true, "colour": "navy"}
+      ]
+    }
+  ]
+}

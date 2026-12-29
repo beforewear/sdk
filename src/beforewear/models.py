@@ -1,12 +1,12 @@
-"""The protocol's resources as typed models (docs/PROTOCOL.md).
+"""The protocol's resources as typed Pydantic v2 models (docs/PROTOCOL.md).
 
-They read what the server answers. A field the server adds later is kept on the model's ``extra``, never refused, so
-an SDK of today reads a server of tomorrow.
+All models allow extra fields (``extra="allow"``) and open-ended string enums so a client
+installed today continues to validate responses when the server adds new fields or kinds.
 """
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -22,13 +22,13 @@ class Size(_Answer):
     final_at: str | None = None
     on_model: list[str] = Field(default_factory=list)
     run: str | None = None
-    check: dict | None = None
-    fit: dict | None = None
-    states: list = Field(default_factory=list)
+    check: dict[str, Any] | None = None
+    fit: dict[str, Any] | None = None
+    states: list[Any] = Field(default_factory=list)
 
 
 class Garment(_Answer):
-    """A built garment in the library. Its id is its key (``vb-py-aop-hood``)."""
+    """A built garment in the library or your organization. Its id is its key (``vb-py-aop-hood``)."""
 
     id: str
     name: str
@@ -41,8 +41,105 @@ class Garment(_Answer):
     """Its fabric as a person reads it: "Polyester fleece, smooth face"."""
     fabric_page: str | None = None
     """The id ``fabrics.get`` takes for its fabric ('' where it has none on record)."""
+    own: bool = False
     sizes: list[Size] = Field(default_factory=list)
     url: str | None = None
+
+
+class FoundPicture(_Answer):
+    """A preview picture returned by ``garment.find``."""
+
+    url: str
+    shows: str = ""
+
+
+class FoundGarment(_Answer):
+    """One garment match returned by ``garments.find`` (no account required)."""
+
+    model_config = ConfigDict(extra="allow", populate_by_name=True)
+
+    garment_id: str
+    name: str
+    kind: str = ""
+    cut_for: list[str] = Field(default_factory=list)
+    shown_on: str | None = None
+    sizes: list[str] = Field(default_factory=list)
+    colours: list[str] = Field(default_factory=list)
+    print_kind: str = Field(default="", alias="print")
+    fabric: list[str] = Field(default_factory=list)
+    weight: str = ""
+    page: str = ""
+    why: list[str] = Field(default_factory=list)
+    picture: FoundPicture | None = None
+
+
+class FindResult(_Answer):
+    """Result of ``garments.find``: up to four matching garments, plus notes."""
+
+    garments: list[FoundGarment] = Field(default_factory=list)
+    closest: bool = False
+    notes: list[str] = Field(default_factory=list)
+
+
+class LookPicture(_Answer):
+    """One picture returned by ``garments.look`` or ``garments.reference``."""
+
+    view: str
+    url: str = ""
+    path: str | None = None
+
+
+class Colour(_Answer):
+    """A colour by its name and #rrggbb."""
+
+    name: str
+    hex: str
+
+
+class GarmentLook(_Answer):
+    """Result of ``garments.look``: a library garment worn by Beforewear's model."""
+
+    garment_id: str
+    name: str
+    size: str
+    colour: Colour | None = None
+    design: dict[str, Any] | None = None
+    shown_on: str | None = None
+    pictures: list[LookPicture] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
+    page: str = ""
+    use: str = ""
+
+
+class GarmentReference(_Answer):
+    """Result of ``garments.reference``: front & back photos plus exact facts and ``must_stay`` rules."""
+
+    garment_id: str
+    name: str
+    size: str
+    colour: Colour | None = None
+    design: dict[str, Any] | None = None
+    shown_on: str | None = None
+    pictures: list[LookPicture] = Field(default_factory=list)
+    facts: list[str] = Field(default_factory=list)
+    must_stay: list[str] = Field(default_factory=list)
+    may_change: list[str] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
+    page: str = ""
+    use: str = ""
+
+    def prompt_block(self) -> str:
+        """Format facts, ``must_stay`` constraints, and ``may_change`` fields for an image or video generator."""
+        lines: list[str] = [f"Garment: {self.name} (size {self.size})"]
+        if self.facts:
+            lines.append("Facts:")
+            lines.extend(f"- {fact}" for fact in self.facts)
+        if self.must_stay:
+            lines.append("Must stay unchanged:")
+            lines.extend(f"- {rule}" for rule in self.must_stay)
+        if self.may_change:
+            lines.append(f"May change: {', '.join(self.may_change)}")
+        return "\n".join(lines)
 
 
 class Sewn(_Answer):
@@ -90,19 +187,7 @@ class BasedOn(_Answer):
 
 
 class Fabric(_Answer):
-    """A fabric of the library, or one of your own: what it is made of, its swatch, and whether a build may be in it.
-    Its id is what ``builds.request(fabric=...)`` takes.
-
-    One of your own (``fabrics.make``; ``own`` True, its id ``own-`` and ten hex digits) is made from a library
-    fabric (``based_on``) and sewn and draped as it is, in your name, ``colour`` and look (``own_look``: ``texture``,
-    ``roughness``, ``sheen``). It has no swatch link: Studio keeps the picture it drew of it.
-
-    ``fabrics.list`` gives each one's card, ``garments`` the count of the garments you see made in it; ``fabrics.get``
-    gives its page as well (``structure``, ``yarn``, ``finish``, ``sewn``, ``drape``, ``look``), ``garments`` their ids.
-    A fabric is named for what it is, never for who makes it. A garment sewn in a
-    profile no fabric is on record for has the profile's page: ``profile`` True, no swatch, and ``fabrics`` the
-    library's sewn as it.
-    """
+    """A fabric of the library, or one of your own: what it is made of, its swatch, and whether a build may be in it."""
 
     id: str
     name: str
@@ -114,8 +199,6 @@ class Fabric(_Answer):
     heather: bool = False
     buildable: bool = False
     swatch: dict[str, str] | None = None
-    """Links to its picture, a 40 cm square of it fallen over a stand, undyed, by width in px ("384", "768"). They open
-    in a browser signed in to Studio: a fabric is never shown on a public website."""
     garments: int | list[str] | None = None
     profile: bool = False
     structure: str | None = None
@@ -123,14 +206,12 @@ class Fabric(_Answer):
     finish: list[str] = Field(default_factory=list)
     sewn: Sewn | None = None
     drape: Drape | None = None
-    """None for a rib: it drapes with the garment it is knitted into."""
     look: Look | None = None
     fabrics: list[Fabric] = Field(default_factory=list)
     url: str | None = None
     own: bool = False
     based_on: BasedOn | None = None
     colour: Colour | None = None
-    """Your fabric's colour; None where it is undyed."""
     own_look: dict[str, float] | None = None
 
 
@@ -146,7 +227,7 @@ class Layer(_Answer):
     """One thing on a design, in the order they print."""
 
     id: str
-    kind: Literal["print", "artwork", "motif", "lettering", "generated"]
+    kind: Literal["print", "artwork", "motif", "lettering", "generated"] | str
     name: str | None = None
     hidden: bool = False
     area: str | None = None
@@ -183,7 +264,6 @@ class Design(_Answer):
     url: str | None = None
     base_colour: str | None = None
     base_colour_name: str | None = None
-    # the rib in a colour of its own, on a garment dyed to order, by piece: {piece: OwnColour}
     pieces: dict[str, OwnColour] = Field(default_factory=dict)
     layers: list[Layer] = Field(default_factory=list)
     areas: list[Area] = Field(default_factory=list)
@@ -286,10 +366,7 @@ class Status(_Answer):
 
 
 class Stage(_Answer):
-    """One size of a build as it goes: where it stands, in plain words, and the step it is at.
-
-    A size refused for a file the person could send names it (``send``), in plain words.
-    """
+    """One size of a build as it goes: where it stands, in plain words, and the step it is at."""
 
     name: str
     state: str = ""
@@ -325,20 +402,82 @@ class Price(_Answer):
     balance_cents: int
 
 
-class Colour(_Answer):
-    """A colour by its name and #rrggbb."""
-
-    name: str
-    hex: str
-
-
 class ToSend(_Answer):
-    """The sizes an ended build refused for a file the person could send; what a build of them comes to, about."""
+    """Sizes an ended build can follow up on (refused for a file, stopped unfinished, or draft promotable)."""
 
     sizes: list[str]
     cents: int
     seconds: int
     cap_cents: int
+
+
+class BuildStart(_Answer):
+    """A library or custom drafted garment a parametric ``start="library"`` build may start from."""
+
+    key: str
+    name: str
+    kind: str = ""
+    technique: str | None = None
+    fabric: str = ""
+    fabric_name: str = ""
+    sizes: list[str] = Field(default_factory=list)
+    options: dict[str, Any] = Field(default_factory=dict)
+    zip_cm: list[int] = Field(default_factory=list)
+    picture: dict[str, Any] | None = None
+    own: bool = False
+    handles: bool = False
+
+
+class HandleMove(_Answer):
+    """Another garment measure that moves coupled to a handle, per cm changed."""
+
+    name: str
+    label: str = ""
+    cm_per_cm: float = 0.0
+
+
+class HandleRange(_Answer):
+    """Minimum and maximum cm bounds on a measurement handle."""
+
+    min_cm: float
+    max_cm: float
+    why: str = ""
+
+
+class Handle(_Answer):
+    """One editable measurement on a drafted garment size, with its hard & soft limits."""
+
+    model_config = ConfigDict(extra="allow", populate_by_name=True)
+
+    name: str
+    label: str
+    cm: float
+    how: str = ""
+    pom: str = ""
+    source: str | None = Field(default=None, alias="from")
+    step_cm: float | None = None
+    hard: HandleRange | None = None
+    soft: HandleRange | None = None
+    range: dict[str, float] = Field(default_factory=dict)
+    moves: list[HandleMove] = Field(default_factory=list)
+    soft_said: str = ""
+    said: str = ""
+
+
+class GarmentHandles(_Answer):
+    """Editable measurement handles for one garment size, plus rebuild cost rates."""
+
+    garment: str
+    name: str
+    own: bool = False
+    size: str
+    handles: list[Handle] = Field(default_factory=list)
+    sizes: list[str] = Field(default_factory=list)
+    about_cents_per_build: int = 0
+    about_seconds_per_build: int = 0
+    about_cents_per_size: int = 0
+    about_seconds_per_size: int = 0
+    url: str | None = None
 
 
 class Build(_Answer):
@@ -348,16 +487,18 @@ class Build(_Answer):
     garment: str
     name: str
     technique: str | None = None
-    start: Literal["pattern", "model"] | str
+    start: Literal["pattern", "model", "library"] | str
+    start_from: dict[str, Any] | None = None
+    changes: list[str] = Field(default_factory=list)
+    quality: Literal["final", "draft"] | str | None = None
+    wearer: str | None = None
+    check: dict[str, Any] | None = None
     sizes: list[str] = Field(default_factory=list)
     fabric: str = ""
-    """The fabric's id (``fabrics.get``); a build asked before 2026-11-05 holds the profile it was sewn in."""
     fabric_name: str | None = None
     fabric_page: str | None = None
     colour: Colour | None = None
-    """The colour the garment is made in, its fabric dyed; None where none was asked."""
     rib: Colour | None = None
-    """Its rib's own colour (collar, cuffs and hem band), where it differs from the garment's."""
     note: str = ""
     computer: str
     computer_name: str | None = None
@@ -368,10 +509,16 @@ class Build(_Answer):
     seconds: int = 0
     charged_cents: int = 0
     held_cents: int = 0
+    estimate_cents: int | None = None
+    projected_cents: int | None = None
+    to_go_seconds: int | None = None
+    reclaims: int | None = None
     stages: list[Stage] = Field(default_factory=list)
     feed: list[Line] = Field(default_factory=list)
     questions: list[Question] = Field(default_factory=list)
     to_send: ToSend | None = None
+    to_build_again: ToSend | None = None
+    to_promote: ToSend | None = None
     follows: str | None = None
     followed_by: str | None = None
     status: Status | None = None

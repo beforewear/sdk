@@ -1,0 +1,31 @@
+# Beforewear — LLM & Agent Reference (`llms.txt`)
+
+> Beforewear is headless apparel infrastructure: real garments built from sewing patterns, physically simulated across graded sizes, with on-model preview mockups, 150 dpi piece print files, AI design generation, and parametric custom garment builds.
+
+## Connect in 10 seconds (no account required)
+- **Hosted MCP Server (unauthenticated Open Garment Door):** `https://mcp.beforewear.com/`
+  - Free no-auth tools: `garment.find`, `garment.look`, `garment.reference`
+- **Hosted MCP Server (OAuth / PAT, full Studio tools):** `https://mcp.beforewear.com/mcp/`
+- **Python SDK:** `pip install beforewear` (https://github.com/beforewear/sdk, Apache-2.0)
+- **Zero-auth CLI:** `uvx beforewear look "heavyweight black hoodie"`
+
+## Three SDK Client Modes
+- `Client.open()` — Live server, zero auth (`garments.find`, `garments.look`, `garments.reference`).
+- `Client("vbl_pat_...")` or `Client()` (reads `BEFOREWEAR_TOKEN`) — Full authenticated org access.
+- `Client.offline()` — Built-in in-memory `StandIn` mock server for local unit tests and CI.
+
+## Core Namespaces
+- `bw.garments`: `find(...)`, `look(...)`, `reference(...)`, `list()`, `get(garment_id)`
+- `bw.fabrics`: `list()`, `yours()`, `get(fabric_id)`, `make(based_on, name, colour?, texture?, roughness?, sheen?)`
+- `bw.presets`: `list(kind?)` (`pattern`, `motif`, `mural`, `abstract`)
+- `bw.designs`: `list()`, `get()`, `create()`, `update()`, `place()`, `remove()`, `delete()`, `generate()`, `generation()`, `wait()`, `export()`
+- `bw.mockups`: `render(design_id, models?, views?, kind="on_model", to?)`
+- `bw.builds`: `price()`, `starts()`, `handles()`, `request(..., start?, start_from?, changes?, quality?, idempotency_key?)`, `get()`, `list()`, `fabrics()`, `answer()`, `send()`, `again()`, `promote()`, `wait()`, `cancel()`
+- `bw.balance`: `get()`
+
+## Rules for AI Agents
+1. Use `garment.reference` before generating fashion/product images so image models receive exact front/back garment photos and `must_stay` construction rules.
+2. Never invent garment IDs, sizes, or print areas — always read them from `garment.find`, `garment.list`, `garment.get`, or `design.areas`.
+3. Always call `builds.price(sizes)` before `builds.request(...)` and pass an explicit `cap` (or set `Client(max_spend=...)`).
+4. Check `design.note` after `designs.place(...)` to detect clamped/resized layers before exporting print files.
+5. Pass `idempotency_key` on retried `builds.request` / `answer` / `send` / `again` / `promote` calls (using the same key with the exact same arguments).

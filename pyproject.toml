@@ -5,13 +5,24 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "beforewear"
 version = "0.2.0"
-description = "Official Python SDK for Beforewear: garments, fabrics, designs, mockups, print files, and custom garment builds"
+description = "Official Python SDK and CLI for Beforewear: garments, fabrics, designs, on-model mockups, print files, and parametric garment builds"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Algorithmic Labs, LLC" }]
 requires-python = ">=3.11"
-keywords = ["beforewear", "sdk", "apparel", "garment", "fashion", "mcp", "mockups", "print-files"]
+keywords = [
+  "beforewear",
+  "sdk",
+  "cli",
+  "apparel",
+  "garment",
+  "fashion",
+  "mcp",
+  "mockups",
+  "print-files",
+  "ai-agents",
+]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
@@ -26,9 +37,13 @@ dependencies = [
   "pydantic>=2.0",
 ]
 
+[project.scripts]
+beforewear = "beforewear.cli:main"
+
 [project.optional-dependencies]
 dev = [
   "pytest>=8.0",
+  "ruff>=0.6",
 ]
 
 [project.urls]

@@ -15,4 +15,6 @@ venv/
 *.glb
 output/
 **/output/
+beforewear-output/
+**/beforewear-output/
 .pytest_cache/
