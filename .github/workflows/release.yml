@@ -68,3 +68,76 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+
+  github-release:
+    needs: publish
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: dist
+          path: dist/
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re, subprocess
+
+          tag = os.environ["TAG"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+          version = tag.removeprefix("v")
+          changelog = pathlib.Path("CHANGELOG.md")
+          body = ""
+          if changelog.is_file():
+              text = changelog.read_text(encoding="utf-8")
+              m = re.search(
+                  rf"^##\s+\[?{re.escape(version)}\]?(?:\s+-.*)?\s*$",
+                  text,
+                  re.MULTILINE,
+              )
+              if m:
+                  rest = text[m.end():]
+                  nxt = re.search(r"^##\s+", rest, re.MULTILINE)
+                  body = (rest[:nxt.start()] if nxt else rest).strip()
+                  body = re.sub(
+                      r"\]\((?!https?://|mailto:|#|/)([^)]+)\)",
+                      rf"](https://github.com/{repo}/blob/{tag}/\1)",
+                      body,
+                  )
+
+          dist_files = sorted(str(p) for p in pathlib.Path("dist").iterdir() if p.is_file())
+          assert dist_files, "No distribution files found in dist/"
+
+          exists = subprocess.run(
+              ["gh", "release", "view", tag, "--repo", repo],
+              stdout=subprocess.DEVNULL,
+              stderr=subprocess.DEVNULL,
+          ).returncode == 0
+
+          if exists:
+              subprocess.run(
+                  ["gh", "release", "upload", tag, *dist_files, "--repo", repo, "--clobber"],
+                  check=True,
+              )
+          else:
+              cmd = [
+                  "gh", "release", "create", tag, *dist_files,
+                  "--repo", repo, "--title", tag, "--verify-tag",
+              ]
+              if body:
+                  notes_path = pathlib.Path("/tmp/release-notes.md")
+                  notes_path.write_text(body + "\n", encoding="utf-8")
+                  cmd.extend(["--notes-file", str(notes_path)])
+              else:
+                  cmd.append("--generate-notes")
+              if re.search(r"-|(?:a|b|rc|\.dev)\d+$", version):
+                  cmd.append("--prerelease")
+              subprocess.run(cmd, check=True)
+          PY
